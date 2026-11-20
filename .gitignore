@@ -1,7 +1,38 @@
+# Dependencies and build output
 node_modules/
 dist/
+dist-ssr/
+coverage/
+*.tsbuildinfo
+
+# Secrets and local settings (the .env.example files are kept)
 .env
+.env.*
+!.env.example
+*.local
+
+# Local database
+data/
 *.db
 *.db-shm
 *.db-wal
+
+# Logs
+logs/
+*.log
+
+# Editors and operating system
+.vscode/
+.idea/
 .DS_Store
+*.swp
+
+# Tooling and AI assistant working files
+.fallow/
+.claude/
+.codex/
+.gemini/
+.agent/
+.agents/
+graphify-out/
+AI_MEMORY.md
