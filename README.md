@@ -29,9 +29,9 @@ knowledge_base/
 
 ### End-to-End Flow
 
-1. **Ingest (`POST /ingest`):** Validates `{ type: 'note' | 'url', title?, content | url }` with Zod, rejects private/local SSRF URLs immediately (`400`) and exact duplicates of a saved note or URL (`409`), saves an `items` row with `status: 'pending'`, returns `202 Accepted`, and queues background processing (max concurrency `2`).
+1. **Ingest (`POST /ingest`):** Validates `{ type: 'note' | 'url', title?, content | url }` with Zod, rejects private/local SSRF URLs immediately (`400`), saves an `items` row with `status: 'pending'`, returns `202 Accepted`, and queues background processing (max concurrency `2`).
 2. **Process & Embed:** URLs are fetched server-side (`redirect: 'manual'`, hostname + DNS-resolved address check on every hop, 10s timeout, 2 MB streamed cap), decoded with the charset the page declares, and cleaned with Cheerio; pages with under 200 characters of readable text are rejected. Embedding calls wait and retry on rate limits (the free tier allows 100 embedding requests a minute, one per chunk). Text is split into paragraph-preserving, sentence-aware overlapping chunks (`1,200` chars max / `200` overlap, Latin + CJK punctuation + UTF-16 surrogate-pair safe), embedded via `gemini-embedding-2` (768 dims with `title: ... | text: ...` prefix), L2-normalized to unit length, and stored as compact `Float32Array` `BLOB`s inside a SQLite transaction (`status: 'complete'`). Unfinished items automatically resume on server restart.
-3. **Query (`POST /query`):** Embeds the question with `task: search result | query: ...`, performs a 2-step retrieval scan (score vector `BLOB`s via dot product across `complete` chunks, keep top-*k* matches above a `0.6` cosine similarity cutoff, and hydrate text metadata only for the winners — skipping the chat call if nothing passes), prompts `gemini-3.5-flash-lite` (with automatic fallback to `gemini-3.6-flash` on transient `429`/`503`/`504`) to answer strictly from numbered sources with inline `[1]`, `[2]` citations, and marks `answerFound` from verified in-range citations.
+3. **Query (`POST /query`):** Embeds the question with `task: search result | query: ...`, performs a 2-step retrieval scan (score vector `BLOB`s via dot product across `complete` chunks, keep top-*k* matches above a `0.6` cosine similarity cutoff, and hydrate text metadata only for the winners — skipping the chat call if nothing passes), prompts `gemini-3.5-flash-lite` to answer strictly from numbered sources with inline `[1]`, `[2]` citations, and marks `answerFound` from verified in-range citations.
 
 ---
 
@@ -86,7 +86,7 @@ npm run build
 | Method | Path | Purpose | Status Codes |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | Health check | `200` |
-| `POST` | `/ingest` | Queue a note or URL for indexing | `202`, `400`, `409`, `413` |
+| `POST` | `/ingest` | Queue a note or URL for indexing | `202`, `400`, `413` |
 | `GET` | `/items` | List saved items with `chunk_count` | `200` |
 | `GET` | `/items/:id` | Fetch single item status & metadata | `200`, `404` |
 | `DELETE` | `/items/:id` | Delete item and cascade-delete chunks | `204`, `404` |

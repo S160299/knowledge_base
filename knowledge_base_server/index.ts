@@ -7,7 +7,6 @@ import { UpstreamError } from './src/gemini.js';
 import { inboxRouter } from './src/routes/inbox.js';
 import {
     BadRequestError,
-    DuplicateError,
     resumePendingItems,
 } from './src/services/inboxServices.js';
 
@@ -76,11 +75,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     let code = 'INTERNAL_ERROR';
     let message = 'An unexpected server error occurred.';
 
-    if (err instanceof DuplicateError) {
-        status = 409;
-        code = 'DUPLICATE';
-        message = err.message;
-    } else if (err instanceof BadRequestError) {
+    if (err instanceof BadRequestError) {
         status = 400;
         code = 'BAD_REQUEST';
         message = err.message;

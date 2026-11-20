@@ -21,13 +21,6 @@ export class BadRequestError extends Error {
     }
 }
 
-export class DuplicateError extends Error {
-    constructor(message: string) {
-        super(message);
-        this.name = 'DuplicateError';
-    }
-}
-
 // Ingestion runs after the HTTP response, so its failure is shown next to the item.
 // Turn technical errors into a sentence a user can act on; the raw error is logged.
 function describeIngestionError(err: unknown): string {
@@ -238,15 +231,6 @@ function autoTitleFromNote(content: string): string {
 }
 
 export function createNoteItem(content: string, customTitle?: string): ItemRow {
-    const duplicate = db
-        .prepare<[string], { id: string }>(
-            `SELECT id FROM items WHERE source_type = 'note' AND raw_content = ? AND status != 'failed' LIMIT 1`
-        )
-        .get(content);
-    if (duplicate) {
-        throw new DuplicateError('This exact note is already saved.');
-    }
-
     const id = crypto.randomUUID();
     const title = customTitle?.trim() || autoTitleFromNote(content);
     const createdAt = new Date().toISOString();
@@ -281,16 +265,6 @@ export function createUrlItem(rawUrl: string, customTitle?: string): ItemRow {
     }
 
     const normalizedUrl = parsed.toString();
-
-    // A failed item does not block a new attempt at the same URL.
-    const duplicate = db
-        .prepare<[string], { id: string }>(
-            `SELECT id FROM items WHERE source_type = 'url' AND source_url = ? AND status != 'failed' LIMIT 1`
-        )
-        .get(normalizedUrl);
-    if (duplicate) {
-        throw new DuplicateError('This URL is already saved.');
-    }
 
     const id = crypto.randomUUID();
     const title = customTitle?.trim() || parsed.hostname;

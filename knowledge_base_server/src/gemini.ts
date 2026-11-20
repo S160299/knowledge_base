@@ -7,8 +7,6 @@ const EMBEDDING_DIMS = 768;
 
 const CHAT_MODEL =
     process.env.GEMINI_CHAT_MODEL || 'gemini-3.5-flash-lite';
-const FALLBACK_CHAT_MODEL =
-    process.env.GEMINI_CHAT_FALLBACK_MODEL ?? 'gemini-3.6-flash';
 const EMBED_BATCH_SIZE = 50;
 // Without a limit, a Gemini call that never answers would hold a request or an
 // ingestion slot open forever.
@@ -208,41 +206,27 @@ export async function generateRagAnswer(
         .join('\n\n---\n\n');
 
     const prompt = `Sources:\n\n${contextBlock}\n\nQuestion: ${question}`;
-    const fallback = FALLBACK_CHAT_MODEL.trim();
-    const modelsToTry =
-        fallback && fallback !== CHAT_MODEL ? [CHAT_MODEL, fallback] : [CHAT_MODEL];
 
-    let lastError: unknown;
+    try {
+        const res = await ai.models.generateContent({
+            model: CHAT_MODEL,
+            contents: prompt,
+            config: {
+                systemInstruction: RAG_SYSTEM_INSTRUCTION,
+                temperature: 0.2,
+            },
+        });
 
-    for (let i = 0; i < modelsToTry.length; i++) {
-        const model = modelsToTry[i];
-        try {
-            const res = await ai.models.generateContent({
-                model,
-                contents: prompt,
-                config: {
-                    systemInstruction: RAG_SYSTEM_INSTRUCTION,
-                    temperature: 0.2,
-                },
-            });
-
-            const answer = res.text?.trim();
-            if (!answer) {
-                throw new UpstreamError('Gemini returned an empty answer.', 502);
-            }
-
-            return { answer, model };
-        } catch (err) {
-            lastError = err;
-            const hasNext = i < modelsToTry.length - 1;
-            if (!hasNext || !isTransientError(err)) {
-                if (err instanceof UpstreamError) throw err;
-                const msg = err instanceof Error ? err.message : String(err);
-                throw new UpstreamError(msg, isTransientError(err) ? 503 : 502);
-            }
+        const answer = res.text?.trim();
+        if (!answer) {
+            throw new UpstreamError('Gemini returned an empty answer.', 502);
         }
-    }
 
-    const msg = lastError instanceof Error ? lastError.message : String(lastError);
-    throw new UpstreamError(msg, 503);
+        return { answer, model: CHAT_MODEL };
+    } catch (err) {
+        if (err instanceof UpstreamError) throw err;
+        const msg = err instanceof Error ? err.message : String(err);
+        // 503 tells the client the AI service is busy and the request can be retried.
+        throw new UpstreamError(msg, isTransientError(err) ? 503 : 502);
+    }
 }
