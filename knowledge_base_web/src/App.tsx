@@ -42,13 +42,6 @@ function App() {
           {indexingCount > 0 && (
             <Badge variant="secondary">{indexingCount} indexing…</Badge>
           )}
-          <span className="hidden pl-2 text-xs text-muted-foreground sm:inline">
-            Press{" "}
-            <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px]">
-              d
-            </kbd>{" "}
-            to toggle dark mode
-          </span>
         </div>
       </header>
 
